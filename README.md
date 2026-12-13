@@ -4,7 +4,7 @@ A simple URL shortening API built with Go and Gin.
 
 ## Requirements
 
-- **Go 1.23 or later**
+- **Go 1.26.5 or later**
 - Git
 
 ## Getting Started

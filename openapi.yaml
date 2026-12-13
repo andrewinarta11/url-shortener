@@ -50,7 +50,7 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
-  /s/{code}:
+  /shorten/{code}:
     get:
       tags:
         - Links
