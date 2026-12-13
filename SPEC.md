@@ -98,8 +98,8 @@ Additional rules:
 **Create request:**
 ```json
 {
-  "long_url": "https://example.com/article",
-  "ttl_seconds": 3600
+  "longUrl": "https://example.com/article",
+  "ttlSeconds": 3600
 }
 ```
 
@@ -107,14 +107,14 @@ Additional rules:
 ```json
 {
   "code": "AbCd2345",
-  "short_url": "http://localhost:8080/s/AbCd2345",
-  "long_url": "https://example.com/article",
-  "created_at": "2026-12-13T10:00:00Z",
-  "expires_at": "2026-12-13T11:00:00Z"
+  "shortUrl": "http://localhost:8080/s/AbCd2345",
+  "longUrl": "https://example.com/article",
+  "createdAt": "2026-12-13T10:00:00Z",
+  "expiresAt": "2026-12-13T11:00:00Z"
 }
 ```
 
-**Statistics response:** includes `code`, `long_url`, `created_at`, `expires_at`, `click_count`, and nullable `last_accessed_at`.
+**Statistics response:** includes `code`, `longUrl`, `createdAt`, `expiresAt`, `clickCount`, and nullable `lastAccessedAt`.
 
 Errors use a consistent JSON structure:
 
