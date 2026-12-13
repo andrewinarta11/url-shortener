@@ -12,7 +12,11 @@ import (
 
 	"url-shortener/modules/link/domain"
 	"url-shortener/modules/link/domain/entity"
+
+	httperrors "url-shortener/platform/http/errors"
 )
+
+const code = "code"
 
 type LinkUseCase interface {
 	CreateLink(ctx context.Context, longURL string, ttlSeconds *int64) (*entity.Link, error)
@@ -36,7 +40,7 @@ func (h *HTTPHandler) CreateLink(c *gin.Context) {
 	var req CreateLinkRequest
 
 	if err := decodeJSON(c, &req); err != nil {
-		writeError(c, http.StatusBadRequest, "INVALID_REQUEST", "Invalid JSON request")
+		writeError(c, http.StatusBadRequest, httperrors.CodeInvalidRequest, httperrors.MessageInvalidJSON)
 		return
 	}
 
@@ -56,7 +60,7 @@ func (h *HTTPHandler) CreateLink(c *gin.Context) {
 func (h *HTTPHandler) RedirectLink(c *gin.Context) {
 	link, err := h.service.RedirectLink(
 		c.Request.Context(),
-		c.Param("code"),
+		c.Param(code),
 	)
 	if err != nil {
 		handleError(c, err)
@@ -69,7 +73,7 @@ func (h *HTTPHandler) RedirectLink(c *gin.Context) {
 func (h *HTTPHandler) GetStats(c *gin.Context) {
 	link, err := h.service.GetStats(
 		c.Request.Context(),
-		c.Param("code"),
+		c.Param(code),
 	)
 	if err != nil {
 		handleError(c, err)
@@ -96,7 +100,7 @@ func decodeJSON(c *gin.Context, dst any) error {
 	var extra any
 	if err := decoder.Decode(&extra); err != io.EOF {
 		if err == nil {
-			return errors.New("request must contain only one JSON object")
+			return errors.New(httperrors.MessageInvalidObject)
 		}
 		return err
 	}
@@ -109,14 +113,14 @@ func handleError(c *gin.Context, err error) {
 	case errors.Is(err, domain.ErrInvalidURL),
 		errors.Is(err, domain.ErrInvalidTTL),
 		errors.Is(err, domain.ErrInvalidLink):
-		writeError(c, http.StatusBadRequest, "INVALID_REQUEST", err.Error())
+		writeError(c, http.StatusBadRequest, httperrors.CodeInvalidRequest, httperrors.MessageInvalidJSON)
 
 	case errors.Is(err, domain.ErrNotFound),
 		errors.Is(err, domain.ErrLinkExpired):
-		writeError(c, http.StatusNotFound, "NOT_FOUND", "Link not found or expired")
+		writeError(c, http.StatusNotFound, httperrors.CodeNotFound, httperrors.MessageNotFound)
 
 	default:
-		writeError(c, http.StatusInternalServerError, "INTERNAL_ERROR", "An internal error occurred")
+		writeError(c, http.StatusInternalServerError, httperrors.CodeInternal, httperrors.MessageInternal)
 	}
 }
 
