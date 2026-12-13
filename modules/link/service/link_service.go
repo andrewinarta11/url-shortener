@@ -60,13 +60,13 @@ func NewWithGenerator(
 func (s *LinkService) CreateLink(
 	ctx context.Context,
 	longURL string,
-	ttlSeconds *int64,
+	ttl_seconds *int64,
 ) (*entity.Link, error) {
 	if err := validateURL(longURL); err != nil {
 		return nil, err
 	}
 
-	ttl, err := validateTTL(ttlSeconds)
+	ttl, err := validateTTL(ttl_seconds)
 	if err != nil {
 		return nil, err
 	}
@@ -153,17 +153,17 @@ func validateURL(rawURL string) error {
 	return nil
 }
 
-func validateTTL(ttlSeconds *int64) (time.Duration, error) {
-	if ttlSeconds == nil {
+func validateTTL(ttl_seconds *int64) (time.Duration, error) {
+	if ttl_seconds == nil {
 		return DefaultTTL, nil
 	}
 
 	minSeconds := int64(MinTTL / time.Second)
 	maxSeconds := int64(MaxTTL / time.Second)
 
-	if *ttlSeconds < minSeconds || *ttlSeconds > maxSeconds {
+	if *ttl_seconds < minSeconds || *ttl_seconds > maxSeconds {
 		return 0, domain.ErrInvalidTTL
 	}
 
-	return time.Duration(*ttlSeconds) * time.Second, nil
+	return time.Duration(*ttl_seconds) * time.Second, nil
 }

@@ -32,7 +32,7 @@ paths:
               $ref: '#/components/schemas/CreateLinkRequest'
             example:
               long_url: https://example.com/article
-              ttlSeconds: 3600
+              ttl_seconds: 3600
       responses:
         '201':
           description: Short URL created successfully
@@ -134,7 +134,7 @@ components:
           maxLength: 2048
           description: Absolute HTTP or HTTPS URL
           example: https://example.com/article
-        ttlSeconds:
+        ttl_seconds:
           type: integer
           minimum: 60
           maximum: 2592000

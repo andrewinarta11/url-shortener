@@ -19,7 +19,7 @@ import (
 const code = "code"
 
 type LinkUseCase interface {
-	CreateLink(ctx context.Context, longURL string, ttlSeconds *int64) (*entity.Link, error)
+	CreateLink(ctx context.Context, longURL string, ttl_seconds *int64) (*entity.Link, error)
 	RedirectLink(ctx context.Context, code string) (*entity.Link, error)
 	GetStats(ctx context.Context, code string) (*entity.Link, error)
 }

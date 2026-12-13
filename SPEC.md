@@ -99,7 +99,7 @@ Additional rules:
 ```json
 {
   "long_url": "https://example.com/article",
-  "ttlSeconds": 3600
+  "ttl_seconds": 3600
 }
 ```
 
