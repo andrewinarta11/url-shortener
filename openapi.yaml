@@ -31,7 +31,7 @@ paths:
             schema:
               $ref: '#/components/schemas/CreateLinkRequest'
             example:
-              longUrl: https://example.com/article
+              long_url: https://example.com/article
               ttlSeconds: 3600
       responses:
         '201':
@@ -126,9 +126,9 @@ components:
       type: object
       additionalProperties: false
       required:
-        - longUrl
+        - long_url
       properties:
-        longUrl:
+        long_url:
           type: string
           format: uri
           maxLength: 2048
@@ -145,24 +145,24 @@ components:
       type: object
       required:
         - code
-        - shortUrl
-        - longUrl
-        - createdAt
-        - expiresAt
+        - short_url
+        - long_url
+        - created_at
+        - expires_at
       properties:
         code:
           type: string
           pattern: '^[23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz]{8}$'
-        shortUrl:
+        short_url:
           type: string
           format: uri
-        longUrl:
+        long_url:
           type: string
           format: uri
-        createdAt:
+        created_at:
           type: string
           format: date-time
-        expiresAt:
+        expires_at:
           type: string
           format: date-time
 
@@ -170,28 +170,28 @@ components:
       type: object
       required:
         - code
-        - longUrl
-        - createdAt
-        - expiresAt
+        - long_url
+        - created_at
+        - expires_at
         - clickCount
-        - lastAccessedAt
+        - last_accessed_at
       properties:
         code:
           type: string
-        longUrl:
+        long_url:
           type: string
           format: uri
-        createdAt:
+        created_at:
           type: string
           format: date-time
-        expiresAt:
+        expires_at:
           type: string
           format: date-time
         clickCount:
           type: integer
           minimum: 0
           format: int64
-        lastAccessedAt:
+        last_accessed_at:
           type:
             - string
             - 'null'

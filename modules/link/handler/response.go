@@ -8,19 +8,19 @@ import (
 
 type CreateLinkResponse struct {
 	Code      string    `json:"code"`
-	ShortURL  string    `json:"shortUrl"`
-	LongURL   string    `json:"longUrl"`
-	CreatedAt time.Time `json:"createdAt"`
-	ExpiresAt time.Time `json:"expiresAt"`
+	ShortURL  string    `json:"short_url"`
+	LongURL   string    `json:"long_url"`
+	CreatedAt time.Time `json:"created_at"`
+	ExpiresAt time.Time `json:"expires_at"`
 }
 
 type LinkStatsResponse struct {
 	Code           string     `json:"code"`
-	LongURL        string     `json:"longUrl"`
-	CreatedAt      time.Time  `json:"createdAt"`
-	ExpiresAt      time.Time  `json:"expiresAt"`
+	LongURL        string     `json:"long_url"`
+	CreatedAt      time.Time  `json:"created_at"`
+	ExpiresAt      time.Time  `json:"expires_at"`
 	ClickCount     int64      `json:"clickCount"`
-	LastAccessedAt *time.Time `json:"lastAccessedAt,omitempty"`
+	LastAccessedAt *time.Time `json:"last_accessed_at,omitempty"`
 }
 
 func toCreateLinkResponse(
