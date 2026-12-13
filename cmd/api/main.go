@@ -15,9 +15,19 @@ import (
 	"url-shortener/platform/clock"
 	"url-shortener/platform/config"
 	httpapi "url-shortener/platform/http"
+
+	"github.com/joho/godotenv"
 )
 
 func main() {
+	// Load .env if available.
+	// Existing environment variables take precedence.
+	if err := godotenv.Load(); err != nil {
+		if !os.IsNotExist(err) {
+			log.Fatalf("failed to load .env: %v", err)
+		}
+	}
+
 	cfg, err := config.Load()
 	if err != nil {
 		log.Fatalf("failed to load configuration: %v", err)
