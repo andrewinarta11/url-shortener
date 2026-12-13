@@ -1,85 +1,81 @@
 # URL Shortener
 
-A simple URL shortening API built with Go and Gin.
+A lightweight URL shortening API built with Go and Gin. Supports short-link creation, redirection, expiration, and click statistics.
 
 ## Requirements
 
-- **Go 1.26.5 or later**
+- Go 1.26.5 or later
 - Git
+- Docker (optional)
 
 ## Getting Started
 
-### 1. Clone the Repository
+Clone the repository and install dependencies:
 
 ```bash
 git clone <repository-url>
 cd url-shortener
-```
-
-### 2. Install Dependencies
-
-```bash
 go mod download
 ```
 
-### 3. Configure Environment Variables
-
-The application supports the following environment variables:
-
-| Variable | Default | Description |
-|---|---|---|
-| `PORT` | `8080` | HTTP server port |
-| `BASE_URL` | `http://localhost:8080` | Base URL used to generate shortened URLs |
-
-You can configure these variables in your environment or create a `.env` file if your application loads one.
-
-Example:
+Create a `.env` file:
 
 ```env
 PORT=8080
 BASE_URL=http://localhost:8080
 ```
 
-### 4. Run the Application
+Run the application:
 
 ```bash
 go run ./cmd/api
 ```
 
-The API will be available at:
+The API is available at `http://localhost:8080`.
 
-```text
-http://localhost:8080
+## Docker
+
+Build and run:
+
+```bash
+docker build -t url-shortener:latest .
+
+docker run -d \
+  --name url-shortener \
+  -p 8080:8080 \
+  --env-file .env \
+  url-shortener:latest
 ```
+
+The Docker image uses a multi-stage build and runs as a non-root user.
 
 ## API Documentation
 
-The OpenAPI specification is available in [`openapi.yaml`](./openapi.yaml).
+See [`openapi.yaml`](./openapi.yaml) for the complete API contract.
 
-You can import this file into [Postman](https://www.postman.com/) to generate API requests and test the endpoints.
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/v1/links` | Create a short URL |
+| GET | `/s/{code}` | Redirect to original URL |
+| GET | `/api/v1/stats/{code}` | Retrieve link statistics |
 
-## Running Tests
-
-Run all tests:
+## Testing
 
 ```bash
 go test ./...
-```
-
-Run tests with race detection:
-
-```bash
 go test -race ./...
-```
-
-Run static analysis:
-
-```bash
 go vet ./...
 ```
 
-## Notes
+## Implementation Notes
 
-- The application currently uses in-memory storage.
-- All stored links and statistics are lost when the application restarts.
-- The storage layer is designed behind an interface to support future database integration.
+- Uses in-memory storage behind a storage interface.
+- Links and statistics are lost when the application restarts.
+- Storage can be replaced with a persistent database in the future.
+- Authentication, advanced analytics, frontend, and production database integration are out of scope.
+
+See [`SPEC.md`](./SPEC.md) for requirements, architecture decisions, capacity planning, scalability considerations, monitoring objectives, and known risks.
+
+## AI Usage
+
+AI tools assisted with requirement analysis, architecture discussions, code review, test planning, and documentation. Final implementation and verification were reviewed by the developer.
