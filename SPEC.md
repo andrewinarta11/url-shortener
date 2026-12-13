@@ -1,270 +1,101 @@
-# URL Shortener Service Specification
+# URL Shortener — Specification
 
 **Version:** 1.0.0  
-**Status:** Draft  
-**Language:** Go  
-**Development Approach:** Spec-Driven Development
-
----
+**Date:** 2026-12-13  
+**Status:** Accepted  
+**Language:** Go
 
 ## 1. Purpose and Scope
 
-The URL Shortener Service provides an HTTP API that converts long URLs into short, human-readable URLs. Users can access the short URL to be redirected to the original destination and retrieve basic usage statistics, including click counts.
+Build a URL shortening service that converts long URLs into short, human-readable links.
 
-The initial implementation targets a single service instance using in-memory storage, with an architecture that allows the storage engine to be replaced by a managed database without modifying business logic.
+The service supports link expiration, HTTP redirects, and basic click statistics. Its architecture must allow the initial in-memory storage to be replaced by a managed database without changing business logic.
 
-### 1.1 In Scope
-
-- Create short URLs with configurable expiration.
+**In scope:**
+- Create shortened URLs with configurable expiration.
 - Generate unique, human-readable short codes.
-- Redirect users to active original URLs.
-- Track click counts and last access timestamps.
-- Retrieve URL statistics.
-- Enforce URL validation and expiration rules.
-- Protect user privacy by avoiding IP address and PII persistence.
-- Provide storage abstraction and concurrency-safe operations.
+- Redirect users to original URLs.
+- Track successful clicks and last access time.
+- Retrieve link statistics.
+- Remove expired records after a retention period.
+- Provide automated tests, CI, and Docker support.
 
-### 1.2 Out of Scope
+**Non-goals:**
+- User authentication or registration.
+- Custom aliases, link editing, or manual deletion.
+- Advanced analytics, IP tracking, or device tracking.
+- QR code generation, frontend UI, or rate limiting.
+- Distributed caching, cloud provisioning, or real database integration.
 
-- User registration and authentication.
-- Custom short-code aliases.
-- Editing or deleting existing links through the API.
-- QR code generation.
-- Advanced analytics, geographic tracking, and device tracking.
-- Rate limiting and abuse detection.
-- Real database integration.
-- Distributed deployment and cloud infrastructure.
-- Web-based user interface.
+## 2. Assumptions and Decisions
 
----
-
-## 2. Assumptions and Open Questions
-
-The original product brief does not define several implementation details. The following assumptions establish deterministic behavior for the initial implementation.
-
-| Topic | Assumption | Open Question |
+| ID | Decision | Value |
 |---|---|---|
-| Default TTL | 86,400 seconds (24 hours). | Should the default expiration be configurable? |
-| TTL boundaries | Minimum 60 seconds; maximum 2,592,000 seconds (30 days). | Should the product allow permanent links? |
-| Expiration behavior | Expiration is fixed at creation and is not extended by clicks. | Should frequently accessed links remain active? |
-| Duplicate URLs | Every creation generates an independent short code, even for identical URLs. | Should identical URLs reuse existing codes? |
-| URL schemes | Only HTTP and HTTPS are accepted. | Should additional schemes be supported? |
-| URL length | Maximum 2,048 bytes. | Should this limit be configurable? |
-| Short-code format | Eight characters using a restricted alphanumeric alphabet. | Should code length be configurable? |
-| Code collision | Retry generation up to five times before returning an internal error. | Is a different retry limit preferred? |
-| Expired statistics | Statistics remain available for expired links while their records are retained. | How long should expired records remain accessible? |
-| Cleanup | Background cleanup removes records 30 days after expiration. | Should cleanup retention be configurable? |
-| Click counting | Only successful redirects count as clicks. | Should bots or automated requests be excluded? |
-| Storage | In-memory storage for the assignment. | Which managed database should be used in production? |
+| A-01 | Default TTL | 86,400 seconds (24 hours) |
+| A-02 | Allowed TTL | 60–2,592,000 seconds |
+| A-03 | Supported URLs | Absolute HTTP/HTTPS only |
+| A-04 | Maximum URL length | 2,048 bytes |
+| A-05 | Short code | 8 characters |
+| A-06 | Code alphabet | `23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz` |
+| A-07 | Code generation | Go `crypto/rand` |
+| A-08 | Collision handling | Maximum 5 generated candidates |
+| A-09 | Duplicate URLs | Generate independent codes |
+| A-10 | Redirect response | HTTP 302 |
+| A-11 | Click counting | One increment per successful redirect |
+| A-12 | Expiration | `now >= expires_at`; redirects do not extend TTL |
+| A-13 | Statistics retention | 30 days after expiration |
+| A-14 | Cleanup | Background execution every hour |
+| A-15 | Statistics access | Public, without authentication |
+| A-16 | Initial storage | In-memory behind a storage interface |
+| A-17 | Timestamps | UTC |
+| A-18 | Privacy | No client IP, user-agent, or unnecessary PII stored or logged |
 
----
+Additional rules:
+- Omitted TTL uses the default; explicitly supplied TTL must be an integer within the allowed range.
+- Expired links return HTTP 404 for redirects but remain accessible through statistics during retention.
+- Short codes are not reused while their records exist.
+- Code generation exhaustion returns HTTP 500.
+- The public short URL base is configurable.
 
 ## 3. Functional Requirements
 
-### 3.1 Create Short URL
-
-**FR-1 — Request validation**
-
-WHEN a client submits a create request without `long_url`, THE SYSTEM SHALL return HTTP 400.
-
-**FR-2 — URL validation**
-
-WHEN a client submits a URL that is not a valid absolute HTTP or HTTPS URL, THE SYSTEM SHALL return HTTP 400.
-
-**FR-3 — URL length**
-
-WHEN a client submits a URL exceeding 2,048 bytes, THE SYSTEM SHALL return HTTP 400.
-
-**FR-4 — Default expiration**
-
-WHEN a client creates a link without specifying `ttl_seconds`, THE SYSTEM SHALL assign an expiration of 86,400 seconds from its creation time.
-
-**FR-5 — TTL boundaries**
-
-WHEN a client specifies `ttl_seconds` below 60 or above 2,592,000, THE SYSTEM SHALL return HTTP 400.
-
-**FR-6 — Link creation response**
-
-WHEN a valid create request is submitted, THE SYSTEM SHALL return HTTP 201 containing:
-- `code`
-- `short_url`
-- `long_url`
-- `created_at`
-- `expires_at`
-
-### 3.2 Short-Code Generation
-
-**FR-7 — Code format**
-
-THE SYSTEM SHALL generate short codes containing exactly eight characters using this alphabet:
-
-`23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz`
-
-The alphabet SHALL exclude `0`, `O`, `I`, `l`, and `1`.
-
-**FR-8 — Code uniqueness**
-
-THE SYSTEM SHALL ensure that a generated code does not already exist in storage before creating a link.
-
-**FR-9 — Collision handling**
-
-WHEN a generated code collides with an existing code, THE SYSTEM SHALL retry generation up to five times. If all attempts collide, THE SYSTEM SHALL return HTTP 500 without overwriting existing records.
-
-**FR-10 — Randomness**
-
-THE SYSTEM SHALL use Go's `crypto/rand` for short-code generation.
-
-**FR-11 — Independent links**
-
-WHEN the same `long_url` is submitted multiple times, THE SYSTEM SHALL create independent records with different codes.
-
-### 3.3 Redirect
-
-**FR-12 — Successful redirect**
-
-WHEN a client requests `GET /s/{code}` for an active code, THE SYSTEM SHALL return HTTP 302 with the original URL in the `Location` header.
-
-**FR-13 — Click tracking**
-
-WHEN a successful redirect occurs, THE SYSTEM SHALL increment `click_count` exactly once and update `last_accessed_at`.
-
-**FR-14 — Unknown code**
-
-WHEN a requested code does not exist, THE SYSTEM SHALL return HTTP 404.
-
-**FR-15 — Expired code**
-
-WHEN a requested code has reached or passed its expiration time, THE SYSTEM SHALL return HTTP 404 and SHALL NOT increment its click count.
-
-### 3.4 Statistics
-
-**FR-16 — Retrieve statistics**
-
-WHEN a client requests `GET /api/v1/stats/{code}` for an existing retained record, THE SYSTEM SHALL return HTTP 200 containing:
-- `long_url`
-- `created_at`
-- `expires_at`
-- `click_count`
-- `last_accessed_at`
-
-**FR-17 — Unknown statistics**
-
-WHEN a requested code does not exist or its record has been purged, THE SYSTEM SHALL return HTTP 404.
-
-**FR-18 — Expired statistics**
-
-THE SYSTEM SHALL allow statistics retrieval for expired records that have not yet been purged.
-
-**FR-19 — Last access**
-
-THE SYSTEM SHALL return `last_accessed_at` as `null` when the link has never been successfully accessed.
-
-### 3.5 Expiration and Cleanup
-
-**FR-20 — Expiration definition**
-
-A link SHALL be considered expired when `current_time >= expires_at`.
-
-**FR-21 — Fixed expiration**
-
-THE SYSTEM SHALL NOT extend `expires_at` when a link is accessed.
-
-**FR-22 — Background cleanup**
-
-THE SYSTEM SHALL periodically remove records whose expiration time is more than 30 days in the past.
-
-**FR-23 — Cleanup safety**
-
-Cleanup SHALL NOT remove active records or records that are still within their 30-day post-expiration retention period.
-
----
+| ID | Requirement | Expected Behavior |
+|---|---|---|
+| FR-01 | URL validation | Missing, invalid, unsupported-scheme, or overlong URLs return HTTP 400. |
+| FR-02 | TTL validation | Apply default TTL or reject values outside the allowed range. |
+| FR-03 | Link creation | Return HTTP 201 with code, short URL, original URL, creation time, and expiration time. |
+| FR-04 | Code generation | Generate unique 8-character codes using the approved alphabet and secure randomness. |
+| FR-05 | Collision handling | Retry up to five candidates; never overwrite existing records. |
+| FR-06 | Duplicate URLs | Each creation request produces a new code. |
+| FR-07 | Redirect | Active codes return HTTP 302 with the original URL in `Location`. |
+| FR-08 | Click tracking | Successful redirects increment clicks exactly once and update last access time. |
+| FR-09 | Invalid redirects | Unknown or expired codes return HTTP 404 without incrementing clicks. |
+| FR-10 | Statistics | Return link details, click count, and nullable last access time. |
+| FR-11 | Expiration | Expiration is checked using the injected current time; redirects never extend TTL. |
+| FR-12 | Retention cleanup | Delete records when `now >= expires_at + 30 days`. |
 
 ## 4. Non-Functional Requirements
 
-**NFR-1 — Privacy**
+| ID | Requirement | Acceptance Criteria |
+|---|---|---|
+| NFR-01 | Privacy | No client IP, user-agent, cookies, or original URLs in application access logs or persisted data. Logs may contain method, path without query, status, duration, and internal error category. |
+| NFR-02 | Processing time | Every HTTP response includes `X-Processing-Time-Micros`, a non-negative integer measuring server-side request processing time until response writing. |
+| NFR-03 | Concurrency | At least 100 simultaneous redirects must produce an exact click count with no lost increments or data races. |
+| NFR-04 | Performance | Initial target: 100 requests/second with p95 latency below 100 ms in a controlled benchmark lasting at least 60 seconds. |
+| NFR-05 | Storage abstraction | Business logic depends only on the storage interface; implementations must satisfy the same contract. |
+| NFR-06 | Testability | Time is injected into business logic; expiration tests must not use sleeps. |
+| NFR-07 | Code quality | CI enforces formatting, linting, complexity ≤10, tests, race detection, and traceability. |
+| NFR-08 | Container security | Multi-stage Docker build with a non-root runtime user. |
 
-THE SYSTEM SHALL NOT persist or log requester IP addresses, user agents, cookies, authorization headers, or other personally identifiable information.
-
-Allowed application logs:
-- Request method.
-- Request path, excluding query parameters.
-- HTTP response status.
-- Processing duration.
-- Internal error category.
-
-Original URLs SHALL NOT be written to application logs.
-
-**NFR-2 — Processing-time observability**
-
-EVERY HTTP response, including successful requests, redirects, and errors, SHALL contain:
-
-`X-Processing-Time-Micros`
-
-The value SHALL represent elapsed server-side processing time in microseconds, measured from request handling start until the response is ready to be written. It SHALL be a non-negative integer.
-
-**NFR-3 — Concurrency correctness**
-
-THE SYSTEM SHALL guarantee that concurrent successful redirects do not lose click-count increments.
-
-A test with at least 100 concurrent redirects to the same active link SHALL produce an exact click count equal to the number of successful redirects.
-
-**NFR-4 — Performance target**
-
-For the initial single-instance in-memory implementation:
-
-- Target: 100 requests per second under a controlled benchmark.
-- Target latency: p95 below 100 ms.
-- Benchmark duration: at least 60 seconds.
-- No lost click increments during the benchmark.
-
-These are initial engineering targets, not claims of production capacity. They provide a measurable baseline for the assignment.
-
-**NFR-5 — Storage abstraction**
-
-Business logic SHALL depend only on a storage interface. The concrete storage implementation SHALL be injected through dependency initialization.
-
-Replacing in-memory storage with a database SHALL NOT require changes to business logic.
-
-**NFR-6 — Deterministic expiration testing**
-
-Expiration tests SHALL use an injected clock or mocked time provider. Tests SHALL NOT depend on `time.Sleep` or real-time waiting.
-
-**NFR-7 — Code quality**
-
-The CI pipeline SHALL enforce:
-
-- Go linting through `golangci-lint`.
-- `gocyclo` maximum cyclomatic complexity of 10 per function.
-- `revive` lint checks.
-- Automated tests.
-- Requirement-to-test traceability verification.
-
-Any lint warning or failed quality gate SHALL fail the pipeline.
-
-**NFR-8 — Container security**
-
-The service SHALL be packaged using a multi-stage Dockerfile and run as a non-root user.
-
----
-
-## 5. Interface Contracts
-
-### 5.1 HTTP API
-
-Base path: `/api/v1`
+## 5. HTTP API Contract
 
 | Method | Endpoint | Success | Description |
 |---|---|---|---|
-| POST | `/links` | 201 | Create a short URL |
+| POST | `/api/v1/links` | 201 | Create a short URL |
 | GET | `/s/{code}` | 302 | Redirect to original URL |
-| GET | `/stats/{code}` | 200 | Retrieve link statistics |
+| GET | `/api/v1/stats/{code}` | 200 | Retrieve link statistics |
 
-All endpoints SHALL include `X-Processing-Time-Micros`.
-
-#### Create Request
-
-`POST /api/v1/links`
-
+**Create request:**
 ```json
 {
   "long_url": "https://example.com/article",
@@ -272,33 +103,20 @@ All endpoints SHALL include `X-Processing-Time-Micros`.
 }
 ```
 
-`ttl_seconds` is optional.
-
-#### Create Response — 201
-
+**Create response:**
 ```json
 {
-  "code": "Abc234XY",
-  "short_url": "http://localhost:8080/s/Abc234XY",
+  "code": "AbCd2345",
+  "short_url": "http://localhost:8080/s/AbCd2345",
   "long_url": "https://example.com/article",
   "created_at": "2026-12-13T10:00:00Z",
   "expires_at": "2026-12-13T11:00:00Z"
 }
 ```
 
-#### Statistics Response — 200
+**Statistics response:** includes `code`, `long_url`, `created_at`, `expires_at`, `click_count`, and nullable `last_accessed_at`.
 
-```json
-{
-  "long_url": "https://example.com/article",
-  "created_at": "2026-12-13T10:00:00Z",
-  "expires_at": "2026-12-13T11:00:00Z",
-  "click_count": 10,
-  "last_accessed_at": "2026-12-13T10:30:00Z"
-}
-```
-
-#### Error Response
+Errors use a consistent JSON structure:
 
 ```json
 {
@@ -309,74 +127,62 @@ All endpoints SHALL include `X-Processing-Time-Micros`.
 }
 ```
 
-Standard status codes:
+HTTP 400 represents validation errors, 404 represents unavailable links, 405 represents unsupported methods, and 500 represents unexpected internal failures. All responses include the processing-time header.
 
-| Status | Meaning |
+A separate `openapi.yaml` provides the machine-readable API contract.
+
+## 6. Storage Interface
+
+The application MUST use the following interface:
+
+```go
+type Storage interface {
+    Create(ctx context.Context, link *Link) error
+    Get(ctx context.Context, code string) (*Link, error)
+    Redirect(ctx context.Context, code string, now time.Time) (*Link, error)
+    GetStats(ctx context.Context, code string) (*Link, error)
+    DeleteExpired(ctx context.Context, cutoff time.Time) (int, error)
+}
+```
+
+The `Link` model contains `Code`, `LongURL`, `CreatedAt`, `ExpiresAt`, `ClickCount`, and `LastAccessedAt`.
+
+Storage operations must be concurrency-safe. `Create` must atomically enforce uniqueness. `Redirect` must atomically check expiration, increment clicks, and update last access time. `GetStats` must allow expired but retained records. `DeleteExpired` removes records whose expiration is at or before the supplied cutoff.
+
+Storage errors include `ErrNotFound`, `ErrCodeAlreadyExists`, `ErrLinkExpired`, and `ErrStorage`.
+
+The initial implementation uses in-memory storage. Future managed database implementations must pass the same storage contract tests.
+
+## 7. Traceability Matrix
+
+Each requirement must have an automated test or explicit verification mapping. The following are planned test mappings, not claims of completed tests.
+
+| Requirement | Test Mapping |
 |---|---|
-| 400 | Invalid request or validation failure |
-| 404 | Unknown or expired redirect code; unknown or purged stats record |
-| 405 | Unsupported HTTP method |
-| 500 | Internal server or code-generation failure |
+| FR-01–FR-03 | `TestCreateLink_Validation`, `TestCreateLink_Success` |
+| FR-04–FR-06 | `TestCodeGenerator_ValidFormat`, `TestCreateLink_CodeCollisionRetries`, `TestCreateLink_DuplicateURLCreatesNewCode` |
+| FR-07–FR-09 | `TestRedirectLink_Success`, `TestRedirectLink_NotFound`, `TestMemoryStorage_Redirect_Expired` |
+| FR-10 | `TestGetStats_Success`, `TestGetStats_ExpiredLinkStillAvailable` |
+| FR-11–FR-12 | `TestRedirectLink_ExpirationBoundary`, `TestMemoryStorage_DeleteExpired_RetentionPeriod` |
+| NFR-01 | `TestPrivacy_NoClientIPOrPIIInStorageAndLogs` |
+| NFR-02 | `TestProcessingTimeHeader_AllResponses` |
+| NFR-03 | `TestMemoryStorage_Redirect_ConcurrentClicks` |
+| NFR-04 | `BenchmarkRedirectLink` |
+| NFR-05 | `TestStorageContract_*` |
+| NFR-06 | `TestRedirectLink_ExpirationBoundary` |
+| NFR-07 | CI checks and `check-traceability.go` |
+| NFR-08 | Docker build and non-root runtime verification |
 
-### 5.2 Storage Interface
+The concurrency test must launch at least 100 goroutines redirecting the same code and verify that the final click count equals the successful redirect count. All tests must also pass `go test -race ./...`.
 
-The business layer SHALL depend on the following logical operations:
+## 8. Acceptance and Change Control
 
-| Operation | Responsibility | Atomicity |
+The initial implementation is accepted when all API behaviors, functional requirements, storage contracts, privacy checks, concurrency tests, and CI quality gates pass.
+
+Changes to accepted requirements must update this specification, traceability mappings, and affected tests.
+
+**Change Log**
+
+| Version | Date | Description |
 |---|---|---|
-| `Create` | Insert a new short-link record | Code uniqueness and insertion are atomic |
-| `Get` | Retrieve a record by code | Consistent record retrieval |
-| `Redirect` | Validate expiration and update click statistics | Expiration check, increment, and last-access update are atomic |
-| `GetStats` | Retrieve link statistics, including retained expired records | Consistent snapshot |
-| `DeleteExpired` | Remove records beyond retention | Safe concurrent deletion |
-
-Storage errors SHALL distinguish at least:
-- Record not found.
-- Code already exists.
-- Internal storage failure.
-
-The redirect operation SHALL return an explicit result distinguishing active, expired, and unknown records.
-
-The in-memory implementation SHALL use synchronization to preserve these guarantees.
-
----
-
-## 6. Traceability Matrix
-
-| Requirement | Verification |
-|---|---|
-| FR-1 to FR-3 | `TestCreateValidation` |
-| FR-4 to FR-5 | `TestCreateTTL` |
-| FR-6 | `TestCreateResponse` |
-| FR-7 | `TestCodeFormat` |
-| FR-8 to FR-9 | `TestCodeCollision` |
-| FR-10 | Code review / implementation inspection |
-| FR-11 | `TestDuplicateURLCreatesDifferentCodes` |
-| FR-12 | `TestRedirectActiveLink` |
-| FR-13 | `TestConcurrentRedirects` |
-| FR-14 to FR-15 | `TestRedirectUnknownOrExpired` |
-| FR-16 to FR-19 | `TestGetStats` |
-| FR-20 to FR-21 | `TestExpirationBoundary` |
-| FR-22 to FR-23 | `TestDeleteExpired` |
-| NFR-1 | `TestPrivacyNoPII` |
-| NFR-2 | `TestProcessingTimeHeader` |
-| NFR-3 | `TestConcurrentRedirects` |
-| NFR-4 | Benchmark tests |
-| NFR-5 | `TestServiceWithStorageInterface` |
-| NFR-6 | Deterministic clock tests |
-| NFR-7 | GitHub Actions quality gates |
-| NFR-8 | Dockerfile inspection and container smoke test |
-
----
-
-## 7. Spec Change Log
-
-| Version | Date | Change |
-|---|---|---|
-| 1.0.0 | 2026-12-13 | Initial specification based on the take-home assignment and agreed assumptions. |
-
-**Change policy:** Any requirement or contract change during implementation MUST be recorded here with its reason. Tests and implementation MUST be updated to reflect the approved specification change.
-
----
-
-**End of Specification**
+| 1.0.0 | 2026-12-13 | Initial specification and scope freeze. |

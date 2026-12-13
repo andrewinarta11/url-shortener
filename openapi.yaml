@@ -1,0 +1,255 @@
+openapi: 3.1.0
+
+info:
+  title: URL Shortener API
+  version: 1.0.0
+  description: |
+    API for creating shortened URLs, redirecting users,
+    and retrieving basic link statistics.
+
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+
+tags:
+  - name: Links
+    description: URL creation and redirection
+  - name: Statistics
+    description: Link statistics
+
+paths:
+  /api/v1/links:
+    post:
+      tags:
+        - Links
+      summary: Create a shortened URL
+      operationId: createLink
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLinkRequest'
+            example:
+              long_url: https://example.com/article
+              ttl_seconds: 3600
+      responses:
+        '201':
+          description: Short URL created successfully
+          headers:
+            X-Processing-Time-Micros:
+              $ref: '#/components/headers/ProcessingTime'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateLinkResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /s/{code}:
+    get:
+      tags:
+        - Links
+      summary: Redirect to the original URL
+      operationId: redirectLink
+      parameters:
+        - $ref: '#/components/parameters/Code'
+      responses:
+        '302':
+          description: Redirect to the original URL
+          headers:
+            Location:
+              description: Original destination URL
+              schema:
+                type: string
+                format: uri
+            X-Processing-Time-Micros:
+              $ref: '#/components/headers/ProcessingTime'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/stats/{code}:
+    get:
+      tags:
+        - Statistics
+      summary: Retrieve link statistics
+      operationId: getLinkStats
+      parameters:
+        - $ref: '#/components/parameters/Code'
+      responses:
+        '200':
+          description: Link statistics retrieved successfully
+          headers:
+            X-Processing-Time-Micros:
+              $ref: '#/components/headers/ProcessingTime'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkStatsResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  parameters:
+    Code:
+      name: code
+      in: path
+      required: true
+      description: Eight-character short URL code
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 8
+        pattern: '^[23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz]{8}$'
+
+  headers:
+    ProcessingTime:
+      description: Server-side request processing time in microseconds
+      schema:
+        type: integer
+        minimum: 0
+
+  schemas:
+    CreateLinkRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - long_url
+      properties:
+        long_url:
+          type: string
+          format: uri
+          maxLength: 2048
+          description: Absolute HTTP or HTTPS URL
+          example: https://example.com/article
+        ttl_seconds:
+          type: integer
+          minimum: 60
+          maximum: 2592000
+          default: 86400
+          description: Link lifetime in seconds
+
+    CreateLinkResponse:
+      type: object
+      required:
+        - code
+        - short_url
+        - long_url
+        - created_at
+        - expires_at
+      properties:
+        code:
+          type: string
+          pattern: '^[23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz]{8}$'
+        short_url:
+          type: string
+          format: uri
+        long_url:
+          type: string
+          format: uri
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+
+    LinkStatsResponse:
+      type: object
+      required:
+        - code
+        - long_url
+        - created_at
+        - expires_at
+        - click_count
+        - last_accessed_at
+      properties:
+        code:
+          type: string
+        long_url:
+          type: string
+          format: uri
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        click_count:
+          type: integer
+          minimum: 0
+          format: int64
+        last_accessed_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+
+  responses:
+    BadRequest:
+      description: Request validation failed
+      headers:
+        X-Processing-Time-Micros:
+          $ref: '#/components/headers/ProcessingTime'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    NotFound:
+      description: Short code does not exist or has expired
+      headers:
+        X-Processing-Time-Micros:
+          $ref: '#/components/headers/ProcessingTime'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    MethodNotAllowed:
+      description: HTTP method is not supported
+      headers:
+        X-Processing-Time-Micros:
+          $ref: '#/components/headers/ProcessingTime'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    InternalServerError:
+      description: Unexpected internal server error
+      headers:
+        X-Processing-Time-Micros:
+          $ref: '#/components/headers/ProcessingTime'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
