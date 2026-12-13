@@ -114,7 +114,17 @@ Additional rules:
 }
 ```
 
-**Statistics response:** includes `code`, `long_url`, `created_at`, `expires_at`, `click_count`, and nullable `last_accessed_at`.
+**Statistics response:**
+```json
+{
+  "code": "AbCd2345",
+  "long_url": "https://example.com/article",
+  "created_at": "2026-12-13T10:00:00Z",
+  "expires_at": "2026-12-13T11:00:00Z",
+  "click_count": 5,
+  "last_accessed_at": "2026-12-13T10:30:00Z"
+}
+```
 
 Errors use a consistent JSON structure:
 

@@ -173,7 +173,7 @@ components:
         - long_url
         - created_at
         - expires_at
-        - click_count
+        - clickCount
         - last_accessed_at
       properties:
         code:
@@ -187,7 +187,7 @@ components:
         expires_at:
           type: string
           format: date-time
-        click_count:
+        clickCount:
           type: integer
           minimum: 0
           format: int64
