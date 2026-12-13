@@ -32,12 +32,6 @@ func New(service LinkUseCase, baseURL string) *HTTPHandler {
 	}
 }
 
-func (h *HTTPHandler) RegisterRoutes(router gin.IRouter) {
-	router.POST("/api/v1/links", h.CreateLink)
-	router.GET("/s/:code", h.RedirectLink)
-	router.GET("/api/v1/stats/:code", h.GetStats)
-}
-
 func (h *HTTPHandler) CreateLink(c *gin.Context) {
 	var req CreateLinkRequest
 
